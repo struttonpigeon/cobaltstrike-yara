@@ -8,6 +8,7 @@
 include "rules/cs_shellcode_stagers.yar"
 include "rules/cs_reflective_loader.yar"
 include "rules/cs_prepend_loader.yar"
+include "rules/cs_artifact_kit.yar"
 include "rules/cs_beacon_config.yar"
 include "rules/cs_named_pipes.yar"
 include "rules/cs_powershell_loaders.yar"

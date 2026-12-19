@@ -37,7 +37,7 @@ rule CobaltStrike_PowerShell_Template : hunt
         modified    = "2026-12-19"
         version     = "1"
         reference   = "https://thedfirreport.com/2021/08/29/cobalt-strike-a-defenders-guide/"
-        validation  = "From public descriptions of the default Resource Kit templates; no in-repo fixture (endpoint antivirus quarantines files that contain them). A customised Resource Kit removes these strings."
+        validation  = "1 real sample (default CS 4.11 PowerShell stageless payload, lab); no in-repo fixture (endpoint antivirus quarantines files that contain them). A customised Resource Kit removes these strings."
         mitre_attack = "S0154, T1059.001, T1027"
         severity    = "high"
         tlp         = "clear"
@@ -47,6 +47,7 @@ rule CobaltStrike_PowerShell_Template : hunt
         $t_gpa   = "func_get_proc_address" ascii wide
         $t_gdt   = "func_get_delegate_type" ascii wide
         $t_code  = "$var_code" ascii wide
+        $t_vcode = "[Byte[]]$v_code" ascii wide   /* [sample] 4.11 stageless template */
         $t_xor   = "-bxor 35" ascii wide
 
         /* Default compress.ps1 one-liner */

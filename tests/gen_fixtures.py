@@ -120,6 +120,33 @@ def stager_xor35_powershell() -> bytes:
     return f"$data = '{encoded}'\n".encode()
 
 
+def artifactkit_xor8_pe() -> bytes:
+    """Minimal PE32+ with one .data section laid out like the 4.11 Artifact Kit."""
+    section_offset, section_size = 0x200, 0x2000
+    key = bytes.fromhex("0102030405060708")
+    payload = LOADER_ENTRY + bytes(64)
+    masked = bytes(b ^ key[i % 8] for i, b in enumerate(payload))
+    data = (
+        bytes(0x20)
+        + struct.pack("<II", section_offset + 0x38, len(payload))
+        + key
+        + bytes(8)
+        + masked
+    ).ljust(section_size, b"\0")
+    dos = b"MZ" + bytes(58) + struct.pack("<I", 0x40)
+    coff = b"PE\0\0" + struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, 0xF0, 0x22)
+    optional = (
+        struct.pack("<HBBIIIII", 0x20B, 14, 0, 0, section_size, 0, 0x1000, 0x1000)
+        + struct.pack("<QIIHHHHHHIIIIHHQQQQII", 0x140000000, 0x1000, 0x200, 6, 0, 0, 0,
+                      6, 0, 0, 0x4000, 0x200, 0, 3, 0, 0x100000, 0x1000, 0x100000, 0x1000, 0, 16)
+        + bytes(16 * 8)
+    )
+    section = b".data\0\0\0" + struct.pack(
+        "<IIIIIIHHI", section_size, 0x1000, section_size, section_offset, 0, 0, 0, 0, 0xC0000040
+    )
+    return (dos + coff + optional + section).ljust(section_offset, b"\0") + data
+
+
 PIPE_NOTE = (
     b"Default Cobalt Strike pipes include msagent_## and postex_####.\n"
     b"Sysmon: <PipeName condition=\"begin with\">\\\\.\\pipe\\msagent_</PipeName>\n"
@@ -140,6 +167,8 @@ FIXTURES = {
     "loader411_x86_hash_fragment.bin": lambda: bytes(24) + bytes.fromhex(
         "be11107517 8b4d08 03fa 8bd7 8bdf e841060000 c1ce0d 0fbec8 3c61 7c03 83c6e0"
     ) + bytes(24),
+    "artifactkit_xor8_payload.bin": artifactkit_xor8_pe,
+    "artifactkit_slot_format.bin": lambda: b"MZ" + bytes(62) + b"%c%c%c%c%c%c%c%c%c%c%c%c%cslot-%d" + bytes(32),
     "beacon_image_strings.bin": beacon_image_strings,
     "stager_x64_xor35_powershell.txt": stager_xor35_powershell,
     "pipe_single_msse.bin": lambda: bytes(32) + b"\\\\.\\pipe\\MSSE-1234-server" + bytes(32),

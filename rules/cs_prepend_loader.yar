@@ -209,7 +209,7 @@ rule CobaltStrike_PrependLoader_x86 : core
         modified    = "2026-12-20"
         version     = "1"
         reference   = "https://www.cobaltstrike.com/blog/cobalt-strike-411-shh-beacon-is-sleeping"
-        validation  = "1 real sample (CS 4.11 x86 stageless, lab); see samples/known_hashes.txt. Unlike the x64 loader, not yet confirmed static across builds."
+        validation  = "2 real samples (CS 4.11 x86 stageless, lab) with byte-identical loaders; see samples/known_hashes.txt."
         mitre_attack = "S0154, T1620, T1027"
         severity    = "high"
         tlp         = "clear"
