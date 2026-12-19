@@ -101,7 +101,9 @@ def main():
     expected = json.loads(EXPECTED.read_text(encoding="utf-8"))
     failures = []
 
-    for path in sorted(RULES_DIR.glob("*.yar")) + [INDEX]:
+    # experimental/ rules are not in index.yar but must still compile.
+    experimental = sorted((ROOT / "experimental").glob("*.yar"))
+    for path in sorted(RULES_DIR.glob("*.yar")) + experimental + [INDEX]:
         try:
             for warning in engine.compile_file(path):
                 print(f"WARN  {path.name}: {warning}")

@@ -28,6 +28,43 @@
     the PowerShell rule as a PE, and neither rule had benign PE matches.
 */
 
+rule CobaltStrike_PowerShell_Template : hunt
+{
+    meta:
+        description = "Cobalt Strike's own PowerShell payload templates: the reflection loader's identifiers, the gzip one-liner, and its -EncodedCommand form"
+        author      = "struttonpigeon"
+        date        = "2026-12-19"
+        modified    = "2026-12-19"
+        version     = "1"
+        reference   = "https://thedfirreport.com/2021/08/29/cobalt-strike-a-defenders-guide/"
+        validation  = "1 real sample (default CS 4.11 PowerShell stageless payload, lab); no in-repo fixture (endpoint antivirus quarantines files that contain them). A customised Resource Kit removes these strings."
+        mitre_attack = "S0154, T1059.001, T1027"
+        severity    = "high"
+        tlp         = "clear"
+
+    strings:
+        /* Default template.x86/x64.ps1 identifiers */
+        $t_gpa   = "func_get_proc_address" ascii wide
+        $t_gdt   = "func_get_delegate_type" ascii wide
+        $t_code  = "$var_code" ascii wide
+        $t_vcode = "[Byte[]]$v_code" ascii wide   /* [sample] 4.11 stageless template */
+        $t_xor   = "-bxor 35" ascii wide
+
+        /* Default compress.ps1 one-liner */
+        $gz_ms   = "New-Object IO.MemoryStream(,[Convert]::FromBase64String(" ascii wide nocase
+        $gz_gz   = "IO.Compression.GzipStream" ascii wide nocase
+        $gz_hdr  = "H4sIAAAAAAAA" ascii wide
+
+        /* The same one-liner as UTF-16LE Base64, as passed to
+           "powershell -nop -w hidden -encodedcommand" (service installs,
+           process command lines, event logs). */
+        $enc = "JABzAD0ATgBlAHcALQBPAGIAagBlAGMAdAAgAEkATwAuAE0AZQBtAG8AcgB5AFMAdAByAGUAYQBtACgALABbAEMAbwBuAHYAZQByAHQAXQA6ADoARgByAG8AbQBCAGEAcwBlADYANABTAHQAcgBpAG4AZwAoACIASAA0AHMASQBBAEEAQQBBAEEAQQBB" ascii wide
+
+    condition:
+        2 of ($t_*) or all of ($gz_*) or $enc
+}
+
+
 rule Generic_PowerShell_Obfuscated_Loader : hunt
 {
     meta:
@@ -36,8 +73,8 @@ rule Generic_PowerShell_Obfuscated_Loader : hunt
         date        = "2026-11-05"
         modified    = "2026-11-10"
         reference   = "https://thedfirreport.com/2021/08/29/cobalt-strike-a-defenders-guide/"
-        severity    = "medium"
-        tlp         = "white"
+        severity    = "low"
+        tlp         = "clear"
 
     strings:
         $flag_nop     = "-nop" ascii wide nocase
@@ -73,8 +110,8 @@ rule Generic_DotNet_Assembly_Loader : hunt
         date        = "2026-11-05"
         modified    = "2026-11-10"
         reference   = "https://www.mandiant.com/resources/defining-cobalt-strike-components"
-        severity    = "medium"
-        tlp         = "white"
+        severity    = "low"
+        tlp         = "clear"
 
     strings:
         $asm_load     = "System.Reflection.Assembly" ascii wide nocase
@@ -109,8 +146,8 @@ rule Generic_HTA_VBS_Loader : hunt
         date        = "2026-11-05"
         modified    = "2026-11-10"
         reference   = "https://unit42.paloaltonetworks.com/cobalt-strike-malleable-c2/"
-        severity    = "medium"
-        tlp         = "white"
+        severity    = "low"
+        tlp         = "clear"
 
     strings:
         /* <script ... language = "VBScript"> with single, double or no

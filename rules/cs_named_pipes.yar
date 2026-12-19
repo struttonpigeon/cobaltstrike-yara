@@ -2,31 +2,37 @@
     Cobalt Strike — Named Pipe Detection
     Author:      struttonpigeon
     Date:        2026-11-05
-    Modified:    2026-11-10
+    Modified:    2026-12-19
     Reference:   https://thedfirreport.com/2021/08/29/cobalt-strike-a-defenders-guide/
                  https://hstechdocs.helpsystems.com/manuals/cobaltstrike/current/userguide/content/topics/malleable-c2_peer-to-peer.htm
 
-    Cobalt Strike uses named pipes for:
-      1. SMB Beacon lateral movement (peer-to-peer comms)
-      2. Post-exploitation job output (fork & run)
-      3. SSH agent forwarding
+    Cobalt Strike uses named pipes for SMB Beacon peer-to-peer traffic,
+    post-exploitation job output, SSH sessions and staging. The default
+    names carry a numeric or hex suffix:
 
-    Default pipe names are well-known and rarely customised by less
-    sophisticated operators.  These rules catch the default names in
-    binaries, scripts, and memory dumps.
+        \\.\pipe\MSSE-<digits>-server      Artifact Kit loader
+        \\.\pipe\msagent_<hex>             SMB Beacon
+        \\.\pipe\postex_<hex4>             post-ex jobs
+        \\.\pipe\postex_ssh_<hex4>         SSH sessions
+        \\.\pipe\status_<hex>              pipe stager
 
-    NOTE: Named pipes alone are weak indicators — legitimate software also
-    uses them.  These rules are most useful as supporting evidence alongside
-    other CS-specific detections.
+    Matching the name WITH its suffix is what separates a pipe that was
+    actually created from text that merely talks about Cobalt Strike.
+    The earlier rules matched the bare prefixes and fired on threat-intel
+    notes, Sysmon configs, this repository's README and its own rule
+    file. They also needed two different names together, so a single
+    real pipe name did not match.
 
     WHERE THESE CAN FIRE: in a beacon DLL the pipe names live inside the
     XOR-encoded config block, and the default Artifact Kit assembles the
-    "\\.\pipe\" prefix at runtime, so the full UNC strings below rarely
-    exist in files on disk. CobaltStrike_Named_Pipes_Default is mainly
-    useful on decoded memory. CobaltStrike_ArtifactKit_Pipe_Format
-    targets the format string that IS present in default Artifact Kit
-    executables; it is file-only (MZ header and size cap), so it does not
-    fire on live-process scans, where filesize is undefined.
+    "\\.\pipe\" prefix at runtime, so full names rarely exist in files on
+    disk. CobaltStrike_Named_Pipes_Default is mainly useful on memory,
+    dumps and logs. CobaltStrike_ArtifactKit_Pipe_Format targets the
+    format string that IS present in default Artifact Kit executables; it
+    is file-only (MZ header and size cap), so it does not fire on
+    live-process scans, where filesize is undefined.
+
+    A malleable C2 profile can rename every one of these.
 */
 
 rule CobaltStrike_ArtifactKit_Pipe_Format : hunt
@@ -35,10 +41,12 @@ rule CobaltStrike_ArtifactKit_Pipe_Format : hunt
         description = "Default Artifact Kit pipe-name format string (MSSE-<n>-server) in a PE file"
         author      = "struttonpigeon"
         date        = "2026-11-10"
-        modified    = "2026-11-10"
+        modified    = "2026-12-19"
+        version     = "2"
         reference   = "https://thedfirreport.com/2021/08/29/cobalt-strike-a-defenders-guide/"
+        mitre_attack = "S0154, T1559"
         severity    = "high"
-        tlp         = "white"
+        tlp         = "clear"
 
     strings:
         $fmt = "MSSE-%d-server" ascii wide
@@ -51,54 +59,27 @@ rule CobaltStrike_ArtifactKit_Pipe_Format : hunt
 rule CobaltStrike_Named_Pipes_Default : hunt
 {
     meta:
-        description = "Default Cobalt Strike named pipe patterns in files or memory"
+        description = "A default Cobalt Strike named pipe with its numeric/hex suffix, in memory, dumps or logs"
         author      = "struttonpigeon"
         date        = "2026-11-05"
-        modified    = "2026-11-10"
+        modified    = "2026-12-19"
+        version     = "3"
         reference   = "https://thedfirreport.com/2021/08/29/cobalt-strike-a-defenders-guide/"
+        mitre_attack = "S0154, T1559, T1021.002"
         severity    = "medium"
-        tlp         = "white"
+        tlp         = "clear"
 
     strings:
-        $pipe_msagent   = "\\\\.\\pipe\\msagent_"   ascii wide nocase
-        $pipe_msse      = "\\\\.\\pipe\\MSSE-"       ascii wide nocase
-        $pipe_postex    = "\\\\.\\pipe\\postex_"     ascii wide nocase
-        $pipe_status    = "\\\\.\\pipe\\status_"     ascii wide nocase
+        $pipe_msse    = /\\\\\.\\pipe\\MSSE-[0-9]{1,5}-server/ ascii wide nocase
+        $pipe_msagent = /\\\\\.\\pipe\\msagent_[0-9a-f]{1,4}/ ascii wide nocase
+        $pipe_postex  = /\\\\\.\\pipe\\postex_(ssh_)?[0-9a-f]{4}/ ascii wide nocase
+        /* "status_" is a plausible name for unrelated software, so it
+           only counts alongside one of the others. */
+        $pipe_status  = /\\\\\.\\pipe\\status_[0-9a-f]{1,4}/ ascii wide nocase
 
     condition:
-        /* No filesize cap: this rule targets memory. A cap silently
-           skipped dumps >= 50MB, and filesize is undefined when scanning
-           a running process (yara <rules> <pid>), which made the whole
-           condition false there. */
-        (($pipe_msagent or $pipe_msse) and any of ($pipe_postex, $pipe_status)) or
-        ($pipe_msagent and $pipe_msse)
-}
-
-
-rule CobaltStrike_Named_Pipes_Strings_Only : hunt
-{
-    meta:
-        description = "Cobalt Strike pipe name strings without the UNC prefix — catches malleable C2 configs and scripts"
-        author      = "struttonpigeon"
-        date        = "2026-11-05"
-        modified    = "2026-11-10"
-        reference   = "https://hstechdocs.helpsystems.com/manuals/cobaltstrike/current/userguide/content/topics/malleable-c2_peer-to-peer.htm"
-        severity    = "medium"
-        tlp         = "white"
-
-    strings:
-        $p1 = "msagent_"   ascii wide nocase
-        $p2 = "postex_"    ascii wide nocase
-        $p3 = "MSSE-"      ascii wide
-
-        $directive_smb     = "set pipename"    ascii wide nocase
-        $directive_tcp     = "set tcp_port"    ascii wide nocase
-        $directive_spawnto = "set spawnto_x"   ascii wide nocase
-
-    condition:
-        (
-            (2 of ($p1, $p2, $p3)) or
-            ($directive_smb and any of ($p*)) or
-            (all of ($directive_*))
-        )
+        /* No filesize cap: this rule targets memory, and filesize is
+           undefined when scanning a running process. */
+        any of ($pipe_msse, $pipe_msagent, $pipe_postex) or
+        ($pipe_status and 2 of them)
 }

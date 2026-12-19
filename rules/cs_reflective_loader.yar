@@ -28,7 +28,7 @@ rule CobaltStrike_ReflectiveLoader_Export : hunt
         reference   = "https://github.com/stephenfewer/ReflectiveDLLInjection"
         shared_with = "Metasploit and other RDI-based tools"
         severity    = "medium"
-        tlp         = "white"
+        tlp         = "clear"
 
     condition:
         /* x86 builds usually export the stdcall-decorated name
@@ -49,7 +49,7 @@ rule CobaltStrike_ReflectiveLoader_Name : hunt
         reference   = "https://github.com/stephenfewer/ReflectiveDLLInjection"
         shared_with = "Metasploit and other RDI-based tools; arbitrary embedded text"
         severity    = "medium"
-        tlp         = "white"
+        tlp         = "clear"
 
     strings:
         $name = "ReflectiveLoader" ascii wide fullword
@@ -70,7 +70,7 @@ rule CobaltStrike_ReflectiveLoader_Code : hunt
         reference   = "https://www.mandiant.com/resources/defining-cobalt-strike-components"
         shared_with = "Packers, PE injectors and other native code"
         severity    = "medium"
-        tlp         = "white"
+        tlp         = "clear"
 
     strings:
         /* CMP group /7 with mod=00, simple base-register memory operands:
@@ -103,7 +103,7 @@ rule CobaltStrike_Beacon_DLL_Characteristics : hunt
         modified    = "2026-11-10"
         reference   = "https://blog.didierstevens.com/2021/11/12/cobalt-strike-understanding-payloads/"
         severity    = "medium"
-        tlp         = "white"
+        tlp         = "clear"
 
     condition:
         /* pe.dll_name is the Name field of the parsed export directory,
