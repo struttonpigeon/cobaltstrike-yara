@@ -137,6 +137,9 @@ FIXTURES = {
     "loader411_masked_payload_header.bin": masked_payload_header,
     "loader411_xor35_powershell.txt": loader_xor35_powershell,
     "loader411_plain_base64.txt": loader_plain_base64,
+    "loader411_x86_hash_fragment.bin": lambda: bytes(24) + bytes.fromhex(
+        "be11107517 8b4d08 03fa 8bd7 8bdf e841060000 c1ce0d 0fbec8 3c61 7c03 83c6e0"
+    ) + bytes(24),
     "beacon_image_strings.bin": beacon_image_strings,
     "stager_x64_xor35_powershell.txt": stager_xor35_powershell,
     "pipe_single_msse.bin": lambda: bytes(32) + b"\\\\.\\pipe\\MSSE-1234-server" + bytes(32),

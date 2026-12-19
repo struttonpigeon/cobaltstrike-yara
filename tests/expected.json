@@ -30,6 +30,7 @@
     "loader411_masked_payload_header.bin": ["CobaltStrike_PrependLoader_MaskedPayload"],
     "loader411_xor35_powershell.txt": ["CobaltStrike_PrependLoader_x64_Xor35"],
     "loader411_plain_base64.txt": ["CobaltStrike_PrependLoader_x64_Base64"],
+    "loader411_x86_hash_fragment.bin": ["CobaltStrike_PrependLoader_x86"],
     "pipe_artifactkit_format.bin": ["CobaltStrike_ArtifactKit_Pipe_Format"],
     "pipe_names_in_prose_negative.txt": [],
     "pipe_single_msse.bin": ["CobaltStrike_Named_Pipes_Default"],

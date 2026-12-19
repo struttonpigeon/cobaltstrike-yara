@@ -200,6 +200,39 @@ rule CobaltStrike_PrependLoader_x64_Base64 : core
 }
 
 
+rule CobaltStrike_PrependLoader_x86 : core
+{
+    meta:
+        description = "Cobalt Strike 4.11+ prepended x86 loader code, raw or as plain Base64 text"
+        author      = "struttonpigeon"
+        date        = "2026-12-20"
+        modified    = "2026-12-20"
+        version     = "1"
+        reference   = "https://www.cobaltstrike.com/blog/cobalt-strike-411-shh-beacon-is-sleeping"
+        validation  = "1 real sample (CS 4.11 x86 stageless, lab); see samples/known_hashes.txt. Unlike the x64 loader, not yet confirmed static across builds."
+        mitre_attack = "S0154, T1620, T1027"
+        severity    = "high"
+        tlp         = "clear"
+
+    strings:
+        /* [sample] Entry: frame, align, two calls to position helpers. */
+        $entry = { 55 8B EC 83 E4 F8 81 EC ?? ?? 00 00 53 56 57 E8 ?? ?? 00 00 83 E8 0E 89 44 24 40 E8 }
+
+        /* [sample] mov esi,0x17751011 (same seed as x64) ... ror esi,13;
+           movsx ecx,al; cmp al,'a'; jl +3; add esi,-0x20 */
+        $hash = { BE 11 10 75 17 8B 4D 08 03 FA 8B D7 8B DF E8 ?? ?? 00 00 C1 CE 0D 0F BE C8 3C 61 7C 03 83 C6 E0 }
+
+        /* [sample] Builds "0F 34 C3" (sysenter; ret) on the stack. */
+        $sys_stub = { 66 C7 45 FC 0F 34 C6 45 FE C3 }
+
+        /* [sample] $hash with the sample's call displacement, as Base64. */
+        $hash_b64 = "\xbe\x11\x10\x75\x17\x8b\x4d\x08\x03\xfa\x8b\xd7\x8b\xdf\xe8\x41\x06\x00\x00\xc1\xce\x0d\x0f\xbe\xc8\x3c\x61\x7c\x03\x83\xc6\xe0" base64 base64wide
+
+    condition:
+        $hash or ($entry and $sys_stub) or $hash_b64
+}
+
+
 rule CobaltStrike_Beacon_Image_Unmasked : hunt
 {
     meta:

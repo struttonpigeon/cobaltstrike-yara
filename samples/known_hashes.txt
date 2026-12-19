@@ -115,7 +115,23 @@
 #   unmasked Beacon image:                 Beacon_Config_XOR, Beacon_Image_Unmasked,
 #                                          Watermark_Setting_Present
 #
-# Not yet sampled: System Call = None, x86, Artifact Kit output, other versions.
+# Three more lab samples, 2026-12-20. Only the first 16 KB of each was
+# analysed (loader + header), so the full-file hashes below are as
+# reported by the author and were not re-computed here.
+#
+# 9A0A44E1A0A922ACBC7D22F77B9E0121993B07166DB930CDA8909F304145FC6E | x64, System Call=None, 362,441 bytes
+# D05455E89D1A3B3113200E553320F9D432DC7F0757E7A1FA804BAA5901D7946B | x64, System Call=Direct, 362,441 bytes
+#   Both loaders are BYTE-IDENTICAL to the Indirect sample: the syscall
+#   setting does not change the x64 loader. Four x64 builds now agree.
+#   Matches: PrependLoader_x64, PrependLoader_MaskedPayload; as Base64
+#   text: PrependLoader_x64_Base64.
+#
+# 0596D88F51C5CB35C89EA11816E35AFA07E9594D8D999E21F0B24EA48FC1497D | x86, System Call=Indirect, 290,610 bytes
+#   Different loader code (0x20DE bytes), same payload-header layout and
+#   same hash seed 0x17751011. Matches: PrependLoader_x86,
+#   PrependLoader_MaskedPayload. One x86 sample only.
+#
+# Not yet sampled: a second x86 build, Artifact Kit output, other versions.
 #
 # No Cobalt Strike 3.x sample has been validated.
 #
