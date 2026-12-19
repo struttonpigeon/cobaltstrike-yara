@@ -101,6 +101,22 @@
 #   these representations: the config rules required field order
 #   1-2-3-4-5, and nothing targeted the 4.11 loader.
 #
+# E9B88B7F5407593D34B6369F03B579A7076C9341CEE7A6AB8C4942887E42BD61 | raw shellcode, 362,441 bytes, CS 4.11 x64 HTTP (wininet), Exit=Process, System Call=Indirect, config key 0x2E
+#   Second lab sample, generated separately (Stageless Payload Generator,
+#   Raw output). Analysed statically on 2026-12-20; nothing was executed.
+#   Loader: 0x2775 bytes, BYTE-IDENTICAL to the first sample. The 32-byte
+#   XOR key and the Beacon size differ. Config field order: 1, 2, 3, 4, 5
+#   (the first sample is 1, 2, 3, 5, 4). Watermark TLV at offset 850.
+#   The profile's strrep removed "%s as %s\%s: %d" and the date format.
+#
+#   raw shellcode / inside a 2 MiB buffer: PrependLoader_x64, PrependLoader_MaskedPayload
+#   plain Base64 text:                     PrependLoader_x64_Base64
+#   XOR 0x23 then Base64:                  PrependLoader_x64_Xor35
+#   unmasked Beacon image:                 Beacon_Config_XOR, Beacon_Image_Unmasked,
+#                                          Watermark_Setting_Present
+#
+# Not yet sampled: System Call = None, x86, Artifact Kit output, other versions.
+#
 # No Cobalt Strike 3.x sample has been validated.
 #
 # To contribute a hash:

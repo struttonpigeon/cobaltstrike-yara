@@ -15,14 +15,16 @@
     header has a checkable shape. These rules target those two parts, plus
     the Beacon image once it is unmasked in memory.
 
-    PROVENANCE. Every pattern marked [sample] was taken from one real
-    payload: a CS 4.11 x64 stageless HTTP Beacon generated in a licensed
-    training lab (SHA-256 of the decoded shellcode and details in
-    samples/known_hashes.txt). Call displacements and RIP-relative offsets
-    are wildcarded. One sample cannot show which remaining bytes vary
-    between builds, versions or loader options, so treat a miss as "not
-    this exact loader build", never as "clean". Patterns marked [public]
-    come from published descriptions and were not confirmed on a sample.
+    PROVENANCE. Every pattern marked [sample] was taken from real CS 4.11
+    x64 stageless HTTP Beacons generated in a licensed training lab
+    (SHA-256 hashes and details in samples/known_hashes.txt). Two
+    payloads, generated separately with different Beacon sizes and XOR
+    keys, have byte-identical loaders (0x2775 bytes): the loader is
+    static, including the API-hash seed and hash constants. Both were
+    built with syscalls enabled. System Call = None, x86, and other
+    versions are unverified, so treat a miss as "not this loader build",
+    never as "clean". Patterns marked [public] come from published
+    descriptions and were not confirmed on a sample.
 
     Layout of the payload header in the sample, relative to its start:
         +0x00  00 00 00 00
@@ -48,7 +50,7 @@ rule CobaltStrike_PrependLoader_x64 : core
         modified    = "2026-12-19"
         version     = "1"
         reference   = "https://www.cobaltstrike.com/blog/cobalt-strike-411-shh-beacon-is-sleeping"
-        validation  = "1 real sample (CS 4.11 x64 stageless, lab); see samples/known_hashes.txt"
+        validation  = "2 real samples (CS 4.11 x64 stageless, lab) with byte-identical loaders; see samples/known_hashes.txt"
         mitre_attack = "S0154, T1620"
         severity    = "high"
         tlp         = "clear"
@@ -111,7 +113,7 @@ rule CobaltStrike_PrependLoader_MaskedPayload : core
         modified    = "2026-12-19"
         version     = "1"
         reference   = "https://www.cobaltstrike.com/blog/cobalt-strike-411-shh-beacon-is-sleeping"
-        validation  = "1 real sample (CS 4.11 x64 stageless, lab); see samples/known_hashes.txt"
+        validation  = "2 real samples (CS 4.11 x64 stageless, lab) with byte-identical loaders; see samples/known_hashes.txt"
         mitre_attack = "S0154, T1027"
         severity    = "high"
         tlp         = "clear"
@@ -165,6 +167,36 @@ rule CobaltStrike_PrependLoader_x64_Xor35 : core
 
     condition:
         any of them
+}
+
+
+rule CobaltStrike_PrependLoader_x64_Base64 : core
+{
+    meta:
+        description = "Cobalt Strike 4.11+ prepended loader as plain Base64 text (payload pasted, embedded in a script, or carried in a document)"
+        author      = "struttonpigeon"
+        date        = "2026-12-20"
+        modified    = "2026-12-20"
+        version     = "1"
+        reference   = "https://www.cobaltstrike.com/blog/cobalt-strike-411-shh-beacon-is-sleeping"
+        validation  = "2 real samples with byte-identical loaders; see samples/known_hashes.txt"
+        mitre_attack = "S0154, T1027"
+        severity    = "high"
+        tlp         = "clear"
+
+    strings:
+        /* [sample] 29 bytes at loader offset 0xD29, identical in both
+           samples: mov ebx,0x17751011 (hash seed); mov rdx,rdi;
+           mov r12,rdi; call get-char; ror ebx,13; movsx ecx,al;
+           cmp al,'a'; jl +3; add ebx,-0x20.
+           The entry prologue is NOT used here: as plain bytes it is an
+           ordinary compiler prologue and would match Base64 of benign
+           programs. The call displacement is fixed because the loader
+           is static. */
+        $seed_and_hash_loop = "\xbb\x11\x10\x75\x17\x48\x8b\xd7\x4c\x8b\xe7\xe8\x83\x06\x00\x00\xc1\xcb\x0d\x0f\xbe\xc8\x3c\x61\x7c\x03\x83\xc3\xe0" base64 base64wide
+
+    condition:
+        $seed_and_hash_loop
 }
 
 

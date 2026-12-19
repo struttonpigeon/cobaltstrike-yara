@@ -91,6 +91,17 @@ def loader_xor35_powershell() -> bytes:
     return f"[Byte[]]$buf = [System.Convert]::FromBase64String('{encoded}')\n".encode()
 
 
+LOADER_SEED_AND_HASH_LOOP = bytes.fromhex(
+    "bb11107517 488bd7 4c8be7 e883060000 c1cb0d 0fbec8 3c61 7c03 83c3e0"
+)
+
+
+def loader_plain_base64() -> bytes:
+    # 16 + 29 + 16 bytes: the excerpt sits at a non-zero Base64 alignment.
+    encoded = base64.b64encode(bytes(16) + LOADER_SEED_AND_HASH_LOOP + bytes(16)).decode()
+    return f"payload = \"{encoded}\"\n".encode()
+
+
 def beacon_image_strings() -> bytes:
     dos = bytes.fromhex("4d5a415203000000040000 00ffff0000b8000000 0000000040") + bytes(40)
     strings = [b"%s as %s\\%s: %d", b"%s (admin)", b"%02d/%02d/%02d %02d:%02d:%02d", b"Content-Length: %d"]
@@ -125,6 +136,7 @@ FIXTURES = {
     "loader411_code_fragments.bin": loader_fragments,
     "loader411_masked_payload_header.bin": masked_payload_header,
     "loader411_xor35_powershell.txt": loader_xor35_powershell,
+    "loader411_plain_base64.txt": loader_plain_base64,
     "beacon_image_strings.bin": beacon_image_strings,
     "stager_x64_xor35_powershell.txt": stager_xor35_powershell,
     "pipe_single_msse.bin": lambda: bytes(32) + b"\\\\.\\pipe\\MSSE-1234-server" + bytes(32),
