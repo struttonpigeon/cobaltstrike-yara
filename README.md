@@ -2,10 +2,10 @@
 
 # Cobalt Strike YARA Rule Pack
 
-**26 detection rules + 1 private helper for Cobalt Strike loaders, beacons, and post-exploitation artifacts**
+**25 detection rules + 1 private helper for Cobalt Strike loaders, beacons, and post-exploitation artifacts**
 
 [![YARA](https://img.shields.io/badge/YARA-4.x%20%7C%20YARA--X-blue?style=flat-square)](https://virustotal.github.io/yara/)
-[![Rules](https://img.shields.io/badge/rules-26+1-green?style=flat-square)](#rule-inventory)
+[![Rules](https://img.shields.io/badge/rules-25+1-green?style=flat-square)](#rule-inventory)
 [![CS Version](https://img.shields.io/badge/Cobalt%20Strike-4.x%20%28configs%204.2--4.12%20validated%29-red?style=flat-square)](#external-validation)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square)](#license)
 [![CI](https://github.com/struttonpigeon/cobaltstrike-yara/actions/workflows/yara-ci.yml/badge.svg)](https://github.com/struttonpigeon/cobaltstrike-yara/actions/workflows/yara-ci.yml)
@@ -29,7 +29,9 @@ For those of you whose red team uses CS without obfuscation... COUGH COUGH this 
 ## Quick Start
 
 > [!IMPORTANT]
-> **Decode payload files before you scan them.** Cobalt Strike payloads are wrapped in an outer encoding layer that hides the Beacon config. Scanned as-is, a real Beacon will usually match **nothing**: in eight public test Beacons, **0 of 8** original files matched a `core` rule, and **8 of 8** matched once a parser had removed that layer. **No match on an original payload file does not mean it is clean.** Memory dumps and scripts can be scanned directly.
+> **Decode payload files before you scan them.** Cobalt Strike payloads are wrapped in an outer encoding layer that hides the Beacon config. Scanned as-is, a pre-4.11 Beacon will usually match **nothing**: in eight public test Beacons, **0 of 8** original files matched a `core` rule, and **8 of 8** matched once a parser had removed that layer. **No match on an original payload file does not mean it is clean.** Memory dumps and scripts can be scanned directly.
+>
+> **Exception — Cobalt Strike 4.11+ stageless x64 payloads.** These put a plaintext loader in front of the masked Beacon, and the `CobaltStrike_PrependLoader_*` rules match that loader directly: as raw shellcode, inside a larger file or dump, and in the XOR-35/Base64 form a PowerShell payload carries. They were built from one real lab payload, so a miss still does not mean clean.
 
 ### 1. Install YARA and a Beacon parser
 
@@ -88,11 +90,11 @@ Each output line is `RuleName path/to/file`. No output means no rule matched.
 
 | What matched | What to do |
 |:--|:--|
-| `core` rule | Treat as a likely Beacon config and investigate. |
+| `core` rule | Treat as a likely Beacon config or Beacon loader and investigate. |
 | `hunt` rule with severity `critical` or `high` | Strong lead; look for corroborating evidence. |
 | `hunt` rule with severity `medium` or `low` | Supporting evidence only — never alert on it alone (e.g. `SleepMask_VirtualProtect` matches 110 normal Windows files). |
 
-Flags used above: `-w` hides four known "may slow down scanning" warnings, `-t core` reports only the three high-confidence config rules, and `-r` recurses into folders. Drop `-t core` to see every hunt rule.
+Flags used above: `-w` hides one known "may slow down scanning" warning, `-t core` reports only the six high-confidence rules (config block, cracked watermark, and the three 4.11 loader rules), and `-r` recurses into folders. Drop `-t core` to see every hunt rule.
 
 ### Other ways to run
 
@@ -118,7 +120,7 @@ What you scan matters more than which rule file you load. In eight public test B
 | Input you scan | Rules that can fire | Notes |
 |:--|:--|:--|
 | Original payload / delivery file (stageless EXE or DLL, archived payload, raw `.bin`) | Shellcode stagers (raw shellcode), `ArtifactKit_Pipe_Format`, `ReflectiveLoader_*`, `Generic_*` scripts | Config and watermark rules usually **cannot** see through the outer payload encoding. "No match" here is not "clean". |
-| Decoded Beacon stage (outer encoding removed) | Config `XOR69`/`XOR2E`, watermark rules, `ReflectiveLoader_*`, `Beacon_DLL_Characteristics`, sleep-mask hunts | Only the default config keys `0x69` and `0x2E` are matched in encoded form; custom keys (e.g. `0xCC`, `0xAF`) are not. |
+| Decoded Beacon stage (outer encoding removed) | `Beacon_Config_XOR` (any single-byte key), `Beacon_Image_Unmasked`, watermark rules, `ReflectiveLoader_*`, `Beacon_DLL_Characteristics`, sleep-mask hunts | Only the default config keys `0x69` and `0x2E` are matched in encoded form; custom keys (e.g. `0xCC`, `0xAF`) are not. |
 | Extracted, decoded config block | `Beacon_Config_Decoded`, `Beacon_Config_Strings`, watermark rules | The most reliable input for the `core` rules. |
 | Memory dump file | Config rules (while the raw block is still resident), `Named_Pipes_Default`, sleep-mask hunts | The parsed settings table a running Beacon builds on its heap is **not** matched. Whole-dump string co-occurrence can combine evidence from unrelated modules. |
 | Live process (`yara index.yar <pid>`) | Rules without `filesize` or MZ checks | Untested. `filesize` is undefined for a PID, so `ReflectiveLoader_*`, `ArtifactKit_Pipe_Format` and the `Generic_*` loaders cannot fire. |
@@ -129,13 +131,14 @@ To get from an original payload to a decoded stage or config, use a maintained p
 
 | File | Rules | Detection Surface |
 |:-----|:-----:|:------------------|
-| [`cs_shellcode_stagers.yar`](rules/cs_shellcode_stagers.yar) | 4 | Compound ordered sequences: prologue → PEB walk (MSF + CS variants) → ROR-13 API hashing for x86/x64 raw and embedded stagers |
+| [`cs_prepend_loader.yar`](rules/cs_prepend_loader.yar) | 4 | **Built from a real CS 4.11 x64 stageless payload.** Prepended loader code (entry sequence, seeded ROR-13 API hashing, syscall-stub builder), the masked-payload header with its 32-byte XOR key, the loader in XOR-35/Base64 form as carried by PowerShell payloads, and the unmasked Beacon image (`MZAR` header plus Beacon format strings) |
+| [`cs_shellcode_stagers.yar`](rules/cs_shellcode_stagers.yar) | 5 | `BlockApi_*`: compound ordered sequences (prologue → PEB walk, MSF + CS variants → ROR-13 API hashing) for x86/x64 raw and embedded stagers, plus the same PEB-walk bytes as Base64, XOR `0x23`, and XOR `0x23` + Base64. Shared with Metasploit, hence the framework-neutral name |
 | [`cs_reflective_loader.yar`](rules/cs_reflective_loader.yar) | 4+1 | `ReflectiveLoader` parsed export (plain and stdcall-decorated) and name-only variants, PE-header parsing stub, default beacon DLL export name (`pe.dll_name`), `IsPE` private helper |
-| [`cs_beacon_config.yar`](rules/cs_beacon_config.yar) | 4 | Ordered 5-TLV prefix matching (settings 1–5) in decoded, XOR `0x69`, and XOR `0x2E` forms; default C2 URI and spawnto strings |
-| [`cs_named_pipes.yar`](rules/cs_named_pipes.yar) | 3 | Artifact Kit pipe-name format string in PE files; default SMB beacon and post-ex pipe names (`msagent_`, `MSSE-`, `postex_`) mainly in decoded memory; malleable C2 profile directives |
-| [`cs_powershell_loaders.yar`](rules/cs_powershell_loaders.yar) | 3 | Generic PowerShell/`.NET`/HTA script loaders (match CS + Empire, PowerSploit, Covenant, etc.); the `.NET` rule skips PE files, the PowerShell and HTA rules also scan PEs (a public 4.10 Beacon matched the PowerShell rule); HTA tag tolerates quote/attribute/spacing variation |
-| [`cs_sleep_mask.yar`](rules/cs_sleep_mask.yar) | 3 | **Experimental** frame+XOR-loop heuristic (no observed true positive), ordered `VirtualProtect` protection pairs within 200 bytes (RW→RWX and RW→RX for CS 4.10+ `userwx=false`), `SystemFunction032` RC4 strings (community sleep-obfuscation style, not the default mask) — **noisy, supporting evidence only** |
-| [`cs_watermarks.yar`](rules/cs_watermarks.yar) | 5 | Known cracked/leaked watermarks and watermark 0, each anchored to the config prefix, in decoded, XOR `0x69`, and XOR `0x2E` forms; prefix-anchored structural watermark field detection |
+| [`cs_beacon_config.yar`](rules/cs_beacon_config.yar) | 3 | Config prefix (settings 1, 2, 3, then 4 and 5 **in either order**) decoded and under **any** single-byte XOR key with a same-key check; default C2 URI and spawnto strings |
+| [`cs_named_pipes.yar`](rules/cs_named_pipes.yar) | 2 | Artifact Kit pipe-name format string in PE files; a default pipe name **with its numeric/hex suffix** (`MSSE-<n>-server`, `msagent_<hex>`, `postex_<hex4>`), one name sufficient, in memory, dumps and logs |
+| [`cs_powershell_loaders.yar`](rules/cs_powershell_loaders.yar) | 4 | `CobaltStrike_PowerShell_Template` (default Resource Kit template identifiers, gzip one-liner and its `-EncodedCommand` form; not sample-verified) plus generic, severity-`low` PowerShell/`.NET`/HTA script loaders (match CS + Empire, PowerSploit, Covenant, etc.); the `.NET` rule skips PE files, the PowerShell and HTA rules also scan PEs (a public 4.10 Beacon matched the PowerShell rule); HTA tag tolerates quote/attribute/spacing variation |
+| [`experimental/cs_sleep_mask.yar`](experimental/cs_sleep_mask.yar) | (3, not in `index.yar`) | **Not loaded by default** since 2026-12-19: 221 benign file matches and hits on idle processes. frame+XOR-loop heuristic (no observed true positive), ordered `VirtualProtect` protection pairs within 200 bytes (RW→RWX and RW→RX for CS 4.10+ `userwx=false`), `SystemFunction032` RC4 strings (community sleep-obfuscation style, not the default mask) — **noisy, supporting evidence only** |
+| [`cs_watermarks.yar`](rules/cs_watermarks.yar) | 3 | Known cracked/leaked watermarks (`core`), watermark 0, and watermark-field presence, each anchored to a verified config prefix, under any single-byte XOR key |
 
 > Every rule is tagged **`core`** (config-block signatures with low expected FP rate, but see [Known False Positives](#known-false-positives) below) or **`hunt`** (threat-hunting leads that benefit from human triage or corroborating evidence). Each rule also includes a `severity` meta field: **critical** (known-bad indicators like cracked watermarks), **high** (strong structural signatures), **medium** (supporting evidence, use alongside other detections), or **low** (measurably noisy on benign software; never alert on these alone). Rules shared with Metasploit or generic toolkits are documented via the `shared_with` meta field.
 
@@ -216,11 +219,13 @@ pip install yara-x      && python tests/run_tests.py --engine yarax
 
 [`.github/workflows/yara-ci.yml`](.github/workflows/yara-ci.yml) runs both engines on every push to `main` and on every pull request.
 
-> **Current coverage:** only 4 of 26 rules have an in-repo positive fixture. The `core` config rules have **no** in-repo fixture yet (they do have [external validation](#external-validation)) — contributions of fixtures derived from public, hashed samples are the most valuable help this project can get.
+> **Current coverage:** 16 of 25 rules have an in-repo positive fixture, including every `core` rule. Fixtures other than `test_*.bin` are generated by [`tests/gen_fixtures.py`](tests/gen_fixtures.py): config blocks in both field orders under keys `0x2E`, `0x69` and `0xCC`, short loader excerpts from the 4.11 lab sample, and negatives (mixed XOR keys, pipe names in prose). Fixtures derived from public, hashed samples are still the most valuable contribution.
 
-libyara 4.5.4 reports "may slow down scanning" for `$section_iter` (`cs_reflective_loader.yar`) and for `$frame_loop_x86`, `$protection_pair_x86` and `$protection_pair_x64` (`cs_sleep_mask.yar`); YARA-X reports no warnings. The `$protection_pair_*` jumps are capped at 200 bytes on purpose: at 512 bytes, a 1 MiB buffer of repeated protection-setup fragments took ~4.6 s in YARA-X 1.23 (~0.08 s at 200).
+libyara 4.5.4 reports "may slow down scanning" for `$section_iter` (`cs_reflective_loader.yar`) and, in the experimental folder, `$frame_loop_x86`. YARA-X reports "potentially slow loop" for the rules that loop over config-prefix or header matches; each of those loops is bounded by a match-count guard (`#s1 < 256`, `#hdr < 1024`). The remainder of this paragraph describes the experimental sleep-mask rules. The `$protection_pair_*` jumps are capped at 200 bytes on purpose: at 512 bytes, a 1 MiB buffer of repeated protection-setup fragments took ~4.6 s in YARA-X 1.23 (~0.08 s at 200).
 
 ## Known False Positives
+
+**Re-measured 2026-12-19** with libyara 4.5.4 against **48,564 benign files** (same extensions) from `System32`, `SysWOW64`, `Microsoft.NET`, `Program Files` and `Program Files (x86)` on Windows 11, so third-party software is now included. The default pack produced **5 matches in total**, all from `CobaltStrike_ReflectiveLoader_Code`. Every `core` rule and every rule added or rewritten on 2026-12-19 produced zero. The table below is the earlier measurement and now applies only to the rules in `experimental/`.
 
 Measured 2026-11-10 with libyara 4.5.4 against **13,546 benign files** (`.dll`, `.exe`, `.sys`, `.ps1`, `.psm1`, `.psd1`, `.hta`, `.vbs`, `.js`) from `System32`, `SysWOW64`, `Microsoft.NET` and PowerShell 7 on Windows 11. Rules not listed produced **zero** matches, including every `core` rule.
 
@@ -270,7 +275,7 @@ cobaltstrike-yara/
 │   ├── cs_beacon_config.yar        # Encoded + decoded beacon configs
 │   ├── cs_named_pipes.yar          # SMB beacon & post-ex pipes
 │   ├── cs_powershell_loaders.yar   # PowerShell / .NET / HTA loaders
-│   ├── cs_sleep_mask.yar           # Sleep mask obfuscation
+│   ├── cs_prepend_loader.yar       # CS 4.11+ prepended loader, masked payload, Beacon image
 │   └── cs_watermarks.yar           # Cracked license watermarks
 ├── samples/
 │   └── known_hashes.txt            # Public sample hashes for validation
@@ -289,6 +294,35 @@ Contributions welcome. To add a rule:
 6. Open a PR with the sample hash(es) you validated against
 
 ## Changelog
+
+### 2026-12-19 — rules rebuilt around a real 4.11 payload
+
+A real Cobalt Strike 4.11 x64 stageless payload (lab-generated, hash in `samples/known_hashes.txt`) matched **no rule** in any form. It now matches in every form: PowerShell text, XOR-35 bytes, raw shellcode, embedded in a buffer, and unmasked.
+
+**Fixed**
+
+- Config rules required field order 1-2-3-4-5. The real 4.11 config is 1-2-3-**5-4**, so they missed it even after decoding. Both orders are accepted.
+
+**Added**
+
+- `cs_prepend_loader.yar`: `CobaltStrike_PrependLoader_x64`, `_MaskedPayload`, `_x64_Xor35` (all `core`) and `CobaltStrike_Beacon_Image_Unmasked`.
+- `CobaltStrike_Beacon_Config_XOR`: any single-byte key, same-key check across the TLV headers.
+- `BlockApi_Shellcode_Stager_Encoded`: stager bytes as Base64, XOR `0x23`, and both.
+- `CobaltStrike_PowerShell_Template` (not sample-verified).
+- `tests/gen_fixtures.py` and 14 generated fixtures; fixture coverage 4 → 16 rules.
+
+**Breaking**
+
+- `CobaltStrike_Beacon_Config_XOR69` / `_XOR2E` and `CobaltStrike_Watermark_XOR69` / `_XOR2E` are replaced by the any-key rules.
+- `CobaltStrike_Shellcode_Stager_*` → `BlockApi_Shellcode_Stager_*`, severity `medium` (they match Metasploit equally).
+- `CobaltStrike_Named_Pipes_Strings_Only` removed; `CobaltStrike_Named_Pipes_Default` now needs the pipe's numeric/hex suffix and fires on a single name.
+- Sleep-mask rules moved to `experimental/` and out of `index.yar`.
+- `CobaltStrike_Watermark_Cracked_Common` is now tagged `core`. Generic script rules are severity `low`. `tlp` is `clear`.
+
+**Not done**
+
+- No rule for the parsed settings table on a running Beacon's heap; a prototype hit benign driver files and needs real memory to tune.
+- The loader rules rest on one sample. Other 4.11+ builds, x86, and loader options are unverified.
 
 ### 2026-11-10 — decode-first Quick Start
 

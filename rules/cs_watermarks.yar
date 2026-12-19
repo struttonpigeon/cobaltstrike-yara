@@ -2,201 +2,119 @@
     Beacon setting 37 (0x0025) holds a four-byte big-endian watermark.
     Author: struttonpigeon
     Date: 2026-11-05
-    Modified: 2026-11-10
+    Modified: 2026-12-19
 
-    Every rule in this file anchors the watermark TLV to the same
-    five-setting ordered prefix used by cs_beacon_config.yar. The
-    watermark must start within 4042 bytes after the end of that prefix
-    (44 prefix + 4042 gap + 10 watermark = 4096 bytes). This is a
-    heuristic window, not the config block size: the decoded blocks in
-    eight public CS 4.2-4.12 test Beacons were 6144 bytes, and in all
-    eight the watermark fell inside this window (see
-    samples/known_hashes.txt).
-    The window is relative to the prefix, not to the start of the input.
-    This is a candidate-field heuristic; it does not parse every
-    intervening TLV or prove a field boundary.
+    Every rule in this file anchors the watermark TLV to a verified config
+    prefix (settings 1, 2, 3 with one consistent XOR key, see
+    cs_beacon_config.yar) and requires the watermark to start within
+    4096 bytes after it. In nine real configs (eight public CS 4.2-4.12
+    test Beacons and one CS 4.11 lab Beacon) the watermark sat between
+    roughly 1.8 KB and 2 KB into the block.
 
-    A standalone 10-byte watermark TLV is deliberately NOT matched: it
-    is short enough to collide with unrelated data.
+    The anchor and the watermark are separate strings joined in the
+    condition. The previous single-string form with a [0-4042] jump was
+    slow on YARA-X for adversarial input (3.2 s for 4 MiB) and repeated
+    the 44-byte prefix five times per rule.
 
-    The cracked-watermark rule matches well-known values from leaked
-    builds. Scan with -s to see candidate regions. XOR the last four
-    bytes with the indicated key for encoded matches.
+    Keys: every single-byte XOR key 0x00-0xFF, so decoded, default-key and
+    custom-key configs are all covered by the same rule.
+
+    A standalone watermark TLV is deliberately NOT matched: it is short
+    enough to collide with unrelated data.
 
     A watermark does not establish licensing status or authorization.
 */
 
-rule CobaltStrike_Watermark_Cracked_Common : hunt
+rule CobaltStrike_Watermark_Cracked_Common : core
 {
     meta:
-        description = "Config prefix followed by a well-known cracked/leaked watermark (0x12345678 or 0x5109BF6D) — decoded, XOR 0x69, and XOR 0x2E"
+        description = "Beacon config followed by a well-known cracked/leaked watermark (0x12345678 or 0x5109BF6D), any XOR key"
         author      = "struttonpigeon"
         date        = "2026-11-05"
-        modified    = "2026-11-10"
+        modified    = "2026-12-19"
+        version     = "3"
         reference   = "https://michaelkoczwara.medium.com/cobalt-strike-watermark-analysis-bc0aecec28cd"
+        mitre_attack = "S0154"
         severity    = "critical"
-        tlp         = "white"
+        tlp         = "clear"
 
     strings:
+        $s1 = "\x00\x01\x00\x01\x00\x02\x00" xor(0x00-0xff)
+        $s2 = "\x00\x02\x00\x01\x00\x02" xor(0x00-0xff)
+        $s3 = "\x00\x03\x00\x02\x00\x04" xor(0x00-0xff)
+
         /* 305419896 (0x12345678) and 1359593325 (0x5109BF6D) */
-        $wm_dec = {
-            00 01 00 01 00 02 00 ??
-            00 02 00 01 00 02 ?? ??
-            00 03 00 02 00 04 ?? ?? ?? ??
-            00 04 00 02 00 04 ?? ?? ?? ??
-            00 05 00 01 00 02 ?? ??
-            [0-4042]
-            00 25 00 02 00 04 ( 12 34 56 78 | 51 09 BF 6D )
-        }
-
-        $wm_x69 = {
-            69 68 69 68 69 6B 69 ??
-            69 6B 69 68 69 6B ?? ??
-            69 6A 69 6B 69 6D ?? ?? ?? ??
-            69 6D 69 6B 69 6D ?? ?? ?? ??
-            69 6C 69 68 69 6B ?? ??
-            [0-4042]
-            69 4C 69 6B 69 6D ( 7B 5D 3F 11 | 38 60 D6 04 )
-        }
-
-        $wm_x2e = {
-            2E 2F 2E 2F 2E 2C 2E ??
-            2E 2C 2E 2F 2E 2C ?? ??
-            2E 2D 2E 2C 2E 2A ?? ?? ?? ??
-            2E 2A 2E 2C 2E 2A ?? ?? ?? ??
-            2E 2B 2E 2F 2E 2C ?? ??
-            [0-4042]
-            2E 0B 2E 2C 2E 2A ( 3C 1A 78 56 | 7F 27 91 43 )
-        }
+        $wm_a = "\x00\x25\x00\x02\x00\x04\x12\x34\x56\x78" xor(0x00-0xff)
+        $wm_b = "\x00\x25\x00\x02\x00\x04\x51\x09\xbf\x6d" xor(0x00-0xff)
 
     condition:
-        any of ($wm_*)
+        #s1 < 256 and
+        for any i in (1..#s1) : (
+            $s2 at @s1[i] + 8 and $s3 at @s1[i] + 16 and
+            uint8(@s1[i]) == uint8(@s1[i] + 8) and
+            uint8(@s1[i]) == uint8(@s1[i] + 16) and
+            for any of ($wm_*) : ( $ in (@s1[i] + 26 .. @s1[i] + 4096) )
+        )
 }
 
 
 rule CobaltStrike_Watermark_Zero : hunt
 {
     meta:
-        description = "Config prefix followed by watermark 0 — trial or unset value; not by itself proof of a cracked build"
+        description = "Beacon config followed by watermark 0 — trial or unset value; not by itself proof of a cracked build"
         author      = "struttonpigeon"
         date        = "2026-11-10"
-        modified    = "2026-11-10"
+        modified    = "2026-12-19"
+        version     = "2"
         reference   = "https://michaelkoczwara.medium.com/cobalt-strike-watermark-analysis-bc0aecec28cd"
+        mitre_attack = "S0154"
         severity    = "high"
-        tlp         = "white"
+        tlp         = "clear"
 
     strings:
-        $wm0_dec = {
-            00 01 00 01 00 02 00 ??
-            00 02 00 01 00 02 ?? ??
-            00 03 00 02 00 04 ?? ?? ?? ??
-            00 04 00 02 00 04 ?? ?? ?? ??
-            00 05 00 01 00 02 ?? ??
-            [0-4042]
-            00 25 00 02 00 04 00 00 00 00
-        }
+        $s1 = "\x00\x01\x00\x01\x00\x02\x00" xor(0x00-0xff)
+        $s2 = "\x00\x02\x00\x01\x00\x02" xor(0x00-0xff)
+        $s3 = "\x00\x03\x00\x02\x00\x04" xor(0x00-0xff)
 
-        $wm0_x69 = {
-            69 68 69 68 69 6B 69 ??
-            69 6B 69 68 69 6B ?? ??
-            69 6A 69 6B 69 6D ?? ?? ?? ??
-            69 6D 69 6B 69 6D ?? ?? ?? ??
-            69 6C 69 68 69 6B ?? ??
-            [0-4042]
-            69 4C 69 6B 69 6D 69 69 69 69
-        }
-
-        $wm0_x2e = {
-            2E 2F 2E 2F 2E 2C 2E ??
-            2E 2C 2E 2F 2E 2C ?? ??
-            2E 2D 2E 2C 2E 2A ?? ?? ?? ??
-            2E 2A 2E 2C 2E 2A ?? ?? ?? ??
-            2E 2B 2E 2F 2E 2C ?? ??
-            [0-4042]
-            2E 0B 2E 2C 2E 2A 2E 2E 2E 2E
-        }
+        $wm0 = "\x00\x25\x00\x02\x00\x04\x00\x00\x00\x00" xor(0x00-0xff)
 
     condition:
-        any of ($wm0_*)
+        #s1 < 256 and
+        for any i in (1..#s1) : (
+            $s2 at @s1[i] + 8 and $s3 at @s1[i] + 16 and
+            uint8(@s1[i]) == uint8(@s1[i] + 8) and
+            uint8(@s1[i]) == uint8(@s1[i] + 16) and
+            $wm0 in (@s1[i] + 26 .. @s1[i] + 4096)
+        )
 }
 
 
 rule CobaltStrike_Watermark_Setting_Present : hunt
 {
     meta:
-        description = "Candidate watermark field near a decoded Beacon config prefix"
+        description = "Watermark field near a Beacon config prefix, any XOR key — scan with -s and XOR the four value bytes with the key to read it"
         author      = "struttonpigeon"
         date        = "2026-11-05"
-        modified    = "2026-11-10"
+        modified    = "2026-12-19"
+        version     = "3"
         reference   = "https://github.com/Sentinel-One/CobaltStrikeParser"
+        mitre_attack = "S0154"
         severity    = "medium"
-        tlp         = "white"
+        tlp         = "clear"
 
     strings:
-        $candidate = {
-            00 01 00 01 00 02 00 ??
-            00 02 00 01 00 02 ?? ??
-            00 03 00 02 00 04 ?? ?? ?? ??
-            00 04 00 02 00 04 ?? ?? ?? ??
-            00 05 00 01 00 02 ?? ??
-            [0-4042]
-            00 25 00 02 00 04 ?? ?? ?? ??
-        }
+        $s1 = "\x00\x01\x00\x01\x00\x02\x00" xor(0x00-0xff)
+        $s2 = "\x00\x02\x00\x01\x00\x02" xor(0x00-0xff)
+        $s3 = "\x00\x03\x00\x02\x00\x04" xor(0x00-0xff)
+
+        $wm = "\x00\x25\x00\x02\x00\x04" xor(0x00-0xff)
 
     condition:
-        $candidate
-}
-
-
-rule CobaltStrike_Watermark_XOR69 : hunt
-{
-    meta:
-        description = "Candidate watermark field near a Beacon config prefix (XOR key 0x69)"
-        author      = "struttonpigeon"
-        date        = "2026-11-05"
-        modified    = "2026-11-10"
-        reference   = "https://github.com/Sentinel-One/CobaltStrikeParser"
-        severity    = "medium"
-        tlp         = "white"
-
-    strings:
-        $candidate = {
-            69 68 69 68 69 6B 69 ??
-            69 6B 69 68 69 6B ?? ??
-            69 6A 69 6B 69 6D ?? ?? ?? ??
-            69 6D 69 6B 69 6D ?? ?? ?? ??
-            69 6C 69 68 69 6B ?? ??
-            [0-4042]
-            69 4C 69 6B 69 6D ?? ?? ?? ??
-        }
-
-    condition:
-        $candidate
-}
-
-
-rule CobaltStrike_Watermark_XOR2E : hunt
-{
-    meta:
-        description = "Candidate watermark field near a Beacon config prefix (XOR key 0x2E)"
-        author      = "struttonpigeon"
-        date        = "2026-11-05"
-        modified    = "2026-11-10"
-        reference   = "https://github.com/Sentinel-One/CobaltStrikeParser"
-        severity    = "medium"
-        tlp         = "white"
-
-    strings:
-        $candidate = {
-            2E 2F 2E 2F 2E 2C 2E ??
-            2E 2C 2E 2F 2E 2C ?? ??
-            2E 2D 2E 2C 2E 2A ?? ?? ?? ??
-            2E 2A 2E 2C 2E 2A ?? ?? ?? ??
-            2E 2B 2E 2F 2E 2C ?? ??
-            [0-4042]
-            2E 0B 2E 2C 2E 2A ?? ?? ?? ??
-        }
-
-    condition:
-        $candidate
+        #s1 < 256 and
+        for any i in (1..#s1) : (
+            $s2 at @s1[i] + 8 and $s3 at @s1[i] + 16 and
+            uint8(@s1[i]) == uint8(@s1[i] + 8) and
+            uint8(@s1[i]) == uint8(@s1[i] + 16) and
+            $wm in (@s1[i] + 26 .. @s1[i] + 4096)
+        )
 }
