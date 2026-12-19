@@ -28,7 +28,7 @@ rule CobaltStrike_ArtifactKit_Xor8_Payload : core
         modified    = "2026-12-20"
         version     = "1"
         reference   = "https://www.cobaltstrike.com/product/features/artifact-kit"
-        validation  = "2 real samples (default CS 4.11 Artifact Kit x64 EXE and DLL, lab); 0 hits on 22,027 benign PE files. x86 branch is by analogy, not sampled."
+        validation  = "3 real samples (default CS 4.11 Artifact Kit x64 EXE, x64 DLL, x86 EXE, lab); 0 hits on 22,027 benign PE files."
         mitre_attack = "S0154, T1027.009, T1620"
         severity    = "high"
         tlp         = "clear"

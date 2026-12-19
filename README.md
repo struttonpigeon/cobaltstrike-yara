@@ -302,6 +302,8 @@ Contributions welcome. To add a rule:
 - The default CS 4.11 Artifact Kit x64 EXE and DLL matched **nothing** in the pack: the payload sits in `.data` under a random 8-byte XOR key, and the kit no longer uses the `MSSE-%d-server` format. Added `cs_artifact_kit.yar` with `CobaltStrike_ArtifactKit_Xor8_Payload` and `CobaltStrike_ArtifactKit_Slot_Format` (both `core`; 0 hits on 22,027 benign PE files).
 - `CobaltStrike_PowerShell_Template` is now sample-verified against a default 4.11 PowerShell payload. That template names its buffer `$v_code`, not `$var_code`; the rule accepts both.
 - A second x86 stageless build has a loader byte-identical to the first, so `CobaltStrike_PrependLoader_x86` no longer rests on one sample.
+- An x86 Artifact Kit EXE has the same layout, confirming the x86 branch of `CobaltStrike_ArtifactKit_Xor8_Payload` (three kit files sampled).
+- Real x64 and x86 HTTP stagers match all five `BlockApi_Shellcode_Stager_*` rules (raw, embedded, Base64, XOR-35). Hex-text and C-array forms are not covered.
 - Pack is now 29 rules + 1 helper, 20 with a fixture.
 
 ### 2026-12-20 — syscall variants and x86

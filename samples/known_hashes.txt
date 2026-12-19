@@ -148,7 +148,19 @@
 #   362,441-byte stageless payload sits in .data under a random 8-byte
 #   XOR key. Matches now: ArtifactKit_Xor8_Payload, ArtifactKit_Slot_Format.
 #
-# Not yet sampled: stagers, x86 Artifact Kit output, a process dump, other versions.
+# 1F6C7D5CDE29B6630E2D03C2D7AF34BAB86FC6A5BB05266F41097C13C9B1D5C6 | Windows EXE, x86, 421,888 bytes
+#   Same layout as x64 (.data+0x20, random 8-byte key); payload length
+#   290,610 and the x86 prepended loader underneath. Same two matches.
+#
+# Stagers (Stager Payload Generator, Raw, HTTP wininet), whole files, hashes verified:
+# 2E89E9877E4DEB76131E2F53879B49A1CCF46A383D6A75AD3888E42D68C683FF | x64, 902 bytes
+# BF75A5BE0336A9DAFD31BF632606D7546C744D6C0D01EFED8A214B592DA92511 | x86, 808 bytes
+#   Matches: BlockApi_Shellcode_Stager_x64 / _x86 (raw), the _Embedded
+#   variants inside a larger blob, and BlockApi_Shellcode_Stager_Encoded
+#   as Base64 (UTF-8/UTF-16), XOR-35 and XOR-35+Base64. Hex-text and
+#   C-array forms are NOT covered.
+#
+# Not yet sampled: a process dump of a live beacon, other versions.
 #
 # No Cobalt Strike 3.x sample has been validated.
 #
