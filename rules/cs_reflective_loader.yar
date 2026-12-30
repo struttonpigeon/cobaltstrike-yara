@@ -67,7 +67,7 @@ rule CobaltStrike_ReflectiveLoader_Code : hunt
         author      = "struttonpigeon"
         date        = "2026-11-05"
         modified    = "2026-11-10"
-        reference   = "https://www.mandiant.com/resources/defining-cobalt-strike-components"
+        reference   = "https://cloud.google.com/blog/topics/threat-intelligence/defining-cobalt-strike-components"
         shared_with = "Packers, PE injectors and other native code"
         severity    = "medium"
         tlp         = "clear"
@@ -101,7 +101,7 @@ rule CobaltStrike_Beacon_DLL_Characteristics : hunt
         author      = "struttonpigeon"
         date        = "2026-11-05"
         modified    = "2026-11-10"
-        reference   = "https://blog.didierstevens.com/2021/11/12/cobalt-strike-understanding-payloads/"
+        reference   = "https://blog.didierstevens.com/programs/cobalt-strike-tools/"
         severity    = "medium"
         tlp         = "clear"
 
