@@ -3,7 +3,7 @@
     Author:      struttonpigeon
     Date:        2026-11-05
     Modified:    2026-12-19
-    Reference:   https://blog.didierstevens.com/2021/11/03/cobalt-strike-decoding/
+    Reference:   https://blog.didierstevens.com/programs/cobalt-strike-tools/
                  https://github.com/Sentinel-One/CobaltStrikeParser
 
     Every Cobalt Strike beacon embeds a configuration block that tells it
@@ -16,12 +16,13 @@
         value      (variable)
 
     FIELD ORDER. The block always opens with settings 1 (BeaconType),
-    2 (Port) and 3 (SleepTime). What follows differs by build:
-        1, 2, 3, 4, 5   MaxGetSize then Jitter (older 4.x builds)
-        1, 2, 3, 5, 4   Jitter then MaxGetSize (observed in a CS 4.11
-                        x64 stageless Beacon, see samples/known_hashes.txt)
-    Earlier versions of these rules required 1-2-3-4-5 and silently missed
-    the second layout. Both are accepted now.
+    2 (Port) and 3 (SleepTime). What follows varies:
+        1, 2, 3, 4, 5   MaxGetSize then Jitter
+        1, 2, 3, 5, 4   Jitter then MaxGetSize
+    Both orders occur in real CS 4.11 x64 stageless Beacons (one lab
+    sample each, see samples/known_hashes.txt), so the order does not
+    identify a version. Earlier versions of these rules required
+    1-2-3-4-5 and silently missed the second layout.
 
     XOR KEY. The block is XORed with one byte. 0x2E is the 4.x default and
     0x69 the 3.x default, but the key is configurable, so
@@ -75,7 +76,7 @@ rule CobaltStrike_Beacon_Config_XOR : core
         date        = "2026-12-19"
         modified    = "2026-12-19"
         version     = "1"
-        reference   = "https://blog.didierstevens.com/2021/11/03/cobalt-strike-decoding/"
+        reference   = "https://blog.didierstevens.com/programs/cobalt-strike-tools/"
         mitre_attack = "S0154"
         severity    = "high"
         tlp         = "clear"

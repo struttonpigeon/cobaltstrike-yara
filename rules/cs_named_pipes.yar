@@ -10,7 +10,7 @@
     post-exploitation job output, SSH sessions and staging. The default
     names carry a numeric or hex suffix:
 
-        \\.\pipe\MSSE-<digits>-server      Artifact Kit loader
+        \\.\pipe\MSSE-<digits>-server      Artifact Kit loader (older kits)
         \\.\pipe\msagent_<hex>             SMB Beacon
         \\.\pipe\postex_<hex4>             post-ex jobs
         \\.\pipe\postex_ssh_<hex4>         SSH sessions
@@ -28,9 +28,11 @@
     "\\.\pipe\" prefix at runtime, so full names rarely exist in files on
     disk. CobaltStrike_Named_Pipes_Default is mainly useful on memory,
     dumps and logs. CobaltStrike_ArtifactKit_Pipe_Format targets the
-    format string that IS present in default Artifact Kit executables; it
-    is file-only (MZ header and size cap), so it does not fire on
-    live-process scans, where filesize is undefined.
+    MSSE format string documented for older default Artifact Kits; it is
+    file-only (MZ header and size cap), so it does not fire on
+    live-process scans, where filesize is undefined. Three real CS 4.11
+    default-kit files do NOT contain it: that kit uses a slot-%d format,
+    covered by CobaltStrike_ArtifactKit_Slot_Format in cs_artifact_kit.yar.
 
     A malleable C2 profile can rename every one of these.
 */
@@ -38,7 +40,7 @@
 rule CobaltStrike_ArtifactKit_Pipe_Format : hunt
 {
     meta:
-        description = "Default Artifact Kit pipe-name format string (MSSE-<n>-server) in a PE file"
+        description = "Older default Artifact Kit pipe-name format string (MSSE-<n>-server) in a PE file; the 4.11 kit uses slot-%d instead"
         author      = "struttonpigeon"
         date        = "2026-11-10"
         modified    = "2026-12-19"

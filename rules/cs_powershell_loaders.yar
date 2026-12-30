@@ -109,7 +109,7 @@ rule Generic_DotNet_Assembly_Loader : hunt
         author      = "struttonpigeon"
         date        = "2026-11-05"
         modified    = "2026-11-10"
-        reference   = "https://www.mandiant.com/resources/defining-cobalt-strike-components"
+        reference   = "https://cloud.google.com/blog/topics/threat-intelligence/defining-cobalt-strike-components"
         severity    = "low"
         tlp         = "clear"
 

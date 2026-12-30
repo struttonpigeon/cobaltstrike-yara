@@ -1,9 +1,10 @@
 /*
     Cobalt Strike Artifact Kit output (EXE / DLL carrying a stageless payload)
 
-    Built from two real files: the default CS 4.11 Artifact Kit x64 EXE and
-    DLL (see samples/known_hashes.txt). In both, a section starts with a
-    small structure followed by the payload XORed with a random 8-byte key:
+    Built from three real files: the default CS 4.11 Artifact Kit x64 EXE,
+    x64 DLL and x86 EXE (see samples/known_hashes.txt). In all three, a
+    section starts with a small structure followed by the payload XORed
+    with a random 8-byte key:
 
         +0x00  uint32  file offset of the payload (= this field's offset + 0x18)
         +0x04  uint32  payload length
@@ -12,7 +13,7 @@
         +0x18  payload, XORed with the key; plaintext starts with the
                prepended loader (see cs_prepend_loader.yar)
 
-    The structure sat at section offset 0x20 in both samples. The rule
+    The structure sat at section offset 0x20 in all three samples. The rule
     scans the first 128 bytes of each section so a small shift still matches.
     A rebuilt or customised Artifact Kit can change all of this.
 */
@@ -66,7 +67,7 @@ rule CobaltStrike_ArtifactKit_Slot_Format : core
         modified    = "2026-12-20"
         version     = "1"
         reference   = "https://www.cobaltstrike.com/product/features/artifact-kit"
-        validation  = "2 real samples (default CS 4.11 Artifact Kit x64 EXE and DLL, lab); 0 hits on 22,027 benign PE files. Replaces the older MSSE-%d-server format in this kit."
+        validation  = "3 real samples (default CS 4.11 Artifact Kit x64 EXE, x64 DLL, x86 EXE, lab); 0 hits on 22,027 benign PE files. Replaces the older MSSE-%d-server format in this kit."
         mitre_attack = "S0154, T1559"
         severity    = "high"
         tlp         = "clear"

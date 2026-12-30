@@ -3,10 +3,10 @@
     Author:      struttonpigeon
     Date:        2026-12-19
 
-    Since Cobalt Strike 4.11 the default stageless x64 payload is no longer
+    Since Cobalt Strike 4.11 the default stageless payload is no longer
     a Beacon DLL with a ReflectiveLoader export. It is:
 
-        [ loader code, ~10 KB, plaintext ]
+        [ loader code, ~8 KB (x86) or ~10 KB (x64), plaintext ]
         [ payload header, 0x44 bytes, holds a 32-byte XOR key ]
         [ Beacon PE, XOR-masked with that key ]
 
@@ -16,17 +16,18 @@
     the Beacon image once it is unmasked in memory.
 
     PROVENANCE. Every pattern marked [sample] was taken from real CS 4.11
-    x64 stageless HTTP Beacons generated in a licensed training lab
-    (SHA-256 hashes and details in samples/known_hashes.txt). Two
-    payloads, generated separately with different Beacon sizes and XOR
-    keys, have byte-identical loaders (0x2775 bytes): the loader is
-    static, including the API-hash seed and hash constants. Both were
-    built with syscalls enabled. System Call = None, x86, and other
-    versions are unverified, so treat a miss as "not this loader build",
-    never as "clean". Patterns marked [public] come from published
-    descriptions and were not confirmed on a sample.
+    stageless HTTP Beacons generated in a licensed training lab (SHA-256
+    hashes and details in samples/known_hashes.txt). Six were checked:
+        x64  four builds, loaders byte-identical (0x2775 bytes),
+             including System Call = None, Direct and Indirect
+        x86  two builds, loaders byte-identical (0x20DE bytes)
+    Only the XOR key and the Beacon behind the loader change between
+    builds of one architecture. Other Cobalt Strike versions and custom
+    loaders are unverified, so treat a miss as "not this loader", never
+    as "clean". Patterns marked [public] come from published descriptions
+    and were not confirmed on a sample.
 
-    Layout of the payload header in the sample, relative to its start:
+    Layout of the payload header in all six samples, relative to its start:
         +0x00  00 00 00 00
         +0x04  01 00 00 00
         +0x08  64 00 00 00
@@ -50,7 +51,7 @@ rule CobaltStrike_PrependLoader_x64 : core
         modified    = "2026-12-19"
         version     = "1"
         reference   = "https://www.cobaltstrike.com/blog/cobalt-strike-411-shh-beacon-is-sleeping"
-        validation  = "2 real samples (CS 4.11 x64 stageless, lab) with byte-identical loaders; see samples/known_hashes.txt"
+        validation  = "4 real samples (CS 4.11 x64 stageless, lab) with byte-identical loaders; see samples/known_hashes.txt"
         mitre_attack = "S0154, T1620"
         severity    = "high"
         tlp         = "clear"
@@ -113,7 +114,7 @@ rule CobaltStrike_PrependLoader_MaskedPayload : core
         modified    = "2026-12-19"
         version     = "1"
         reference   = "https://www.cobaltstrike.com/blog/cobalt-strike-411-shh-beacon-is-sleeping"
-        validation  = "2 real samples (CS 4.11 x64 stageless, lab) with byte-identical loaders; see samples/known_hashes.txt"
+        validation  = "6 real samples (CS 4.11 stageless, 4 x64 and 2 x86, lab); see samples/known_hashes.txt"
         mitre_attack = "S0154, T1027"
         severity    = "high"
         tlp         = "clear"
@@ -153,7 +154,7 @@ rule CobaltStrike_PrependLoader_x64_Xor35 : core
         modified    = "2026-12-19"
         version     = "1"
         reference   = "https://www.cobaltstrike.com/blog/cobalt-strike-411-shh-beacon-is-sleeping"
-        validation  = "1 real sample: Base64 string inside a PowerShell payload template (lab)"
+        validation  = "2 real samples: Base64 strings inside PowerShell payload templates (CS 4.11 x64, lab)"
         mitre_attack = "S0154, T1059.001, T1027"
         severity    = "high"
         tlp         = "clear"
@@ -179,14 +180,14 @@ rule CobaltStrike_PrependLoader_x64_Base64 : core
         modified    = "2026-12-20"
         version     = "1"
         reference   = "https://www.cobaltstrike.com/blog/cobalt-strike-411-shh-beacon-is-sleeping"
-        validation  = "2 real samples with byte-identical loaders; see samples/known_hashes.txt"
+        validation  = "4 real samples (CS 4.11 x64 stageless, lab) with byte-identical loaders; see samples/known_hashes.txt"
         mitre_attack = "S0154, T1027"
         severity    = "high"
         tlp         = "clear"
 
     strings:
-        /* [sample] 29 bytes at loader offset 0xD29, identical in both
-           samples: mov ebx,0x17751011 (hash seed); mov rdx,rdi;
+        /* [sample] 29 bytes at loader offset 0xD29, identical in all
+           four x64 samples: mov ebx,0x17751011 (hash seed); mov rdx,rdi;
            mov r12,rdi; call get-char; ror ebx,13; movsx ecx,al;
            cmp al,'a'; jl +3; add ebx,-0x20.
            The entry prologue is NOT used here: as plain bytes it is an
@@ -242,7 +243,7 @@ rule CobaltStrike_Beacon_Image_Unmasked : hunt
         modified    = "2026-12-19"
         version     = "1"
         reference   = "https://www.elastic.co/blog/detecting-cobalt-strike-with-memory-signatures"
-        validation  = "$mz_prepend and all $fmt_* strings present in 1 real unmasked sample (CS 4.11 x64, lab); $mz_boot_* not sample-verified"
+        validation  = "Matches 2 real unmasked samples (CS 4.11 x64, lab). All $fmt_* strings present in one; the other's profile rewrote $fmt_as and $fmt_date. $mz_boot_* not sample-verified"
         mitre_attack = "S0154"
         severity    = "high"
         tlp         = "clear"

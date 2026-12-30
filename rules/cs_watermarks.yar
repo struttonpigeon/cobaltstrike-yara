@@ -7,9 +7,10 @@
     Every rule in this file anchors the watermark TLV to a verified config
     prefix (settings 1, 2, 3 with one consistent XOR key, see
     cs_beacon_config.yar) and requires the watermark to start within
-    4096 bytes after it. In nine real configs (eight public CS 4.2-4.12
-    test Beacons and one CS 4.11 lab Beacon) the watermark sat between
-    roughly 1.8 KB and 2 KB into the block.
+    4096 bytes after it. In ten real configs (eight public CS 4.2-4.12
+    test Beacons and two CS 4.11 lab Beacons) the watermark sat roughly
+    1.8 KB to 2 KB into the block, except in one lab Beacon, where it
+    was at byte 850.
 
     The anchor and the watermark are separate strings joined in the
     condition. The previous single-string form with a [0-4042] jump was

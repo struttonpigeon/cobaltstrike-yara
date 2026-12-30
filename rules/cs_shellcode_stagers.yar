@@ -19,6 +19,10 @@
     PEB reads GS:[RDX+60h], Ldr, InMemoryOrderModuleList.
     41 C1 C9 0D = ROR R9D,13.
 
+    VALIDATION. All five rules match real CS 4.11 HTTP stagers (x64 and
+    x86, lab; see samples/known_hashes.txt). Hex-text and C-array forms
+    are not covered.
+
     Raw variants anchor at offset zero. Embedded variants accept any
     complete sequence starting after zero.
 */
@@ -170,8 +174,8 @@ rule BlockApi_Shellcode_Stager_Encoded : hunt
 }
 
 /*
-    The four rules above were named CobaltStrike_Shellcode_Stager_* until
-    2026-12-19. They match block_api shellcode from any framework, so the
+    The raw and _Embedded rules above were named
+    CobaltStrike_Shellcode_Stager_* until 2026-12-19. They match block_api shellcode from any framework, so the
     name and the "high" severity overstated what a match means.
 
     CobaltStrike_Shellcode_Stager_Generic was removed on 2026-11-10.
